@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>艦これRPG 戦果計算ツール（非公式）</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f7f6; color: #333; padding: 20px; }
+        .container { max-width: 500px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin: 0 auto; }
+        h1 { font-size: 1.4rem; text-align: center; color: #2c3e50; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="number"] { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background-color: #3498db; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #2980b9; }
+        .result-box { margin-top: 20px; padding: 15px; background-color: #eef2f5; border-radius: 6px; display: none; }
+        .result-item { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed #ccc; }
+        .result-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .total-score { font-size: 1.2rem; font-weight: bold; color: #e74c3c; text-align: center; margin-top: 15px; padding-top: 10px; border-top: 2px solid #2c3e50; }
+        .footer { text-align: center; font-size: 0.8rem; color: #7f8c8d; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>艦これRPG 戦果計算ツール</h1>
+    
+    <div class="form-group">
+        <label for="times">通常戦果の回数（ダイス数）</label>
+        <input type="number" id="times" min="1" value="5">
+    </div>
+    
+    <div class="form-group">
+        <label for="enemy">敵艦の数</label>
+        <input type="number" id="enemy" min="0" value="3">
+    </div>
+    
+    <button onclick="calculateSenka()">戦果を計算する！</button>
+    
+    <div id="result" class="result-box"></div>
+</div>
+
+<div class="footer">※本ツールは非公式のファンメイドツールです。</div>
+
+<script>
+function rollD6() {
+    return Math.floor(Math.random() * 6) + 1;
+}
+
+function calculateSenka() {
+    const times = parseInt(document.getElementById('times').value) || 0;
+    const enemyCount = parseInt(document.getElementById('enemy').value) || 0;
+    
+    if (times <= 0) {
+        alert("通常戦果の回数は1以上にしてください。");
+        return;
+    }
+
+    // 最初のダイスを振る
+    let initialDice = [];
+    let counts = {1:0, 2:0, 3:0, 4:0, 5:0, 6:0};
+    for (let i = 0; i < times; i++) {
+        let r = rollD6();
+        initialDice.push(r);
+        counts[r]++;
+    }
+
+    let html = `<strong>【最初のダイス結果】</strong>: [${initialDice.join(', ')}]<br><br>`;
+    let totalScore = 0;
+    const names = {1: "燃料", 2: "弾薬", 3: "鋼材", 4: "ﾎﾞｰｷｻｲﾄ"};
+
+    // 出目1〜4
+    for (let eye = 1; eye <= 4; eye++) {
+        let count = counts[eye];
+        let diceSum = 0;
+        let extraDice = [];
+        
+        for (let i = 0; i < count; i++) {
+            let r = rollD6();
+            extraDice.push(r);
+            diceSum += r;
+        }
+        
+        let enemyBonus = count * enemyCount;
+        let eyeScore = diceSum + enemyBonus;
+        totalScore += eyeScore;
+
+        html += `<div class="result-item">`;
+        html += `<strong>■ 出目【${eye}】: ${names[eye]}</strong>（最初の出目: ${count}回）<br>`;
+        html += `┗ 追加ダイス: ${diceSum}点 ${count > 0 ? `([${extraDice.join(', ')}]の合計)` : '(出目なし)'}<br>`;
+        html += `┗ 敵艦ボーナス: ${count} × ${enemyCount} = ${enemyBonus}点<br>`;
+        html += `┗ 小計: ${eyeScore}点`;
+        html += `</div>`;
+    }
+
+    // 出目5
+    let count5 = counts[5];
+    html += `<div class="result-item">`;
+    html += `<strong>■ 出目【5】: 任意の資材</strong>（最初の出目: ${count5}回）<br>`;
+    if (count5 > 0) {
+        let res5 = [];
+        for (let i = 0; i < count5; i++) {
+            let r = rollD6();
+            res5.push(`[${r} + 敵艦${enemyCount} = ${r + enemyCount}点]`);
+        }
+        html += `┗ 各個別の結果: ${res5.join(' / ')}`;
+    } else {
+        html += `┗ 出目なし`;
+    }
+    html += `</div>`;
+
+    // 出目6
+    let count6 = counts[6];
+    html += `<div class="result-item">`;
+    html += `<strong>■ 出目【6】: 感情値</strong>（最初の出目: ${count6}回）<br>`;
+    html += `┗ 感情値の個数表示: ${count6}個`;
+    html += `</div>`;
+
+    // 総合戦果
+    html += `<div class="total-score">総合戦果（1〜4の合計）: ${totalScore}点</div>`;
+
+    const resultBox = document.getElementById('result');
+    resultBox.innerHTML = html;
+    resultBox.style.display = 'block';
+}
+</script>
+
+</body>
+</html>
